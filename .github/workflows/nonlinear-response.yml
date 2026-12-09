@@ -1,4 +1,5 @@
 name: Public nonlinear structural response sweep
+# Byte-exact upstream model snapshot; retain the first-input preflight gate.
 on:
   workflow_dispatch:
   push:

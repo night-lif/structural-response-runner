@@ -12,7 +12,7 @@ INPUT_SHA="1c055cdff44b21cdb3d20ae74460f67ec3a089b397d89831a270db3e55e6d7c4"
 MODEL_SHA="f2183357a0bae0ec9e1bf1633eacb66bacd4bddce417a8ee70248140ecd16381"
 UPSTREAM="NHERI-SimCenter/EE-UQ"
 COMMIT="97c0507d7d60ae8ac879fc3f8d7c93ae85975556"
-BLOBS={"benchmark_9st_model.tcl":"8bc76236cb2738bc2994505bc7012fdd4ffd78f",
+BLOBS={"benchmark_9st_model.tcl":"8bc76236cb2738bc2994505bc7012fddf4ffd78f",
        "Wsection.tcl":"e437fdab557f599f466581815bfd34a942cc1285",
        "LICENSE":"6b7f3ce0890307c19d9a1c48dd8343508f8bb8e1"}
 PAT=re.compile(r"(?m)^[ \t]*element[ \t]+nonlinearBeamColumn[ \t]+(\d+)[ \t]+(\d+)[ \t]+(\d+)[ \t]+\$np[ \t]+(\d+)[ \t]+\$(IDColTransf|IDBeamTransf)[ \t]*;[^\n]*")
@@ -40,19 +40,14 @@ def assigned(rows,shard):
     return rows[:1] if shard==-1 else [r for i,r in enumerate(rows[1:]) if i%SHARDS==shard]
 def public_model(cache):
     cache.mkdir(parents=True,exist_ok=True)
+    # Vendor only byte-identical, publicly licensed upstream model files.
     for name,expected in BLOBS.items():
-        path=name if name=="LICENSE" else "Examples/eeuq-0011/src/model1/"+name
-        url=f"https://raw.githubusercontent.com/{UPSTREAM}/{COMMIT}/{path}"
-        req=urllib.request.Request(url,headers={"User-Agent":"public-structural-benchmark"})
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(req,timeout=90) as res:data=res.read()
-                break
-            except (OSError,TimeoutError):
-                if attempt==2:raise
-                time.sleep(2**attempt)
-        require(base.blobsha(data)==expected,"public model blob hash: "+name)
+        source=ROOT/"public_model"/name
+        data=source.read_bytes()
+        actual=base.blobsha(data)
+        require(actual==expected,"public model blob hash mismatch: "+name+" actual="+actual+" expected="+expected)
         (cache/name).write_bytes(data)
+        print("verified public model",name,actual,flush=True)
     s=(cache/"benchmark_9st_model.tcl").read_text()
     old="analyze 1 \n"
     require(s.count(old)==1,"static initialization changed")
@@ -72,7 +67,9 @@ def public_model(cache):
             f'element nonlinearBeamColumn {mid} {mid} {nj} $np {sec} {chr(36)}{trans};'])
     s,n=PAT.subn(split,s)
     require(n==134,"member count")
-    require(base.sha(s.encode())==MODEL_SHA,"adapted model hash mismatch")
+    actual=base.sha(s.encode())
+    print("adapted model SHA256",actual,flush=True)
+    require(actual==MODEL_SHA,"adapted model hash mismatch: "+actual+" expected="+MODEL_SHA)
     (cache/"model.tcl").write_text(s)
     require(DRIVER!=base.DRIVER,"driver node substitution")
     (cache/"run.tcl").write_text(DRIVER)
