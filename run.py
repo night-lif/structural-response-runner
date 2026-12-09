@@ -161,6 +161,8 @@ def solve_one(spec,records,cache,work,solver):
         a=np.loadtxt(folder/"trajectory.csv",delimiter=",",skiprows=1)
         if a.shape!=(2501,10) or not np.isfinite(a).all() or not np.allclose(a[:,0],np.arange(2501)*.01,rtol=0,atol=1e-7) or np.any(a[:,1:]<0):raise ValueError("bad trajectory")
         Q=np.maximum.accumulate(a[:,1:],axis=0)[100::100]
+        if not 2.27<float(st["period1"])<2.28:raise ValueError("fundamental period outside benchmark range")
+        if Q.shape!=(25,9) or not np.isfinite(Q).all() or np.any(np.diff(Q,axis=0)<0) or Q[-1].max()<=0:raise ValueError("invalid cumulative response")
         row.update(status="OK",prefix_floor_maxima=Q.tolist())
     except Exception as exc:row["error"]=type(exc).__name__+": "+str(exc)
     finally:shutil.rmtree(folder,ignore_errors=True)
@@ -170,19 +172,46 @@ def main():
     ap.add_argument("--shard",type=int,choices=range(SHARDS))
     ap.add_argument("--out",type=Path,default=Path("results"))
     ap.add_argument("--check-plan",action="store_true")
+    ap.add_argument("--preflight",action="store_true")
     a=ap.parse_args()
     specs=plan()
     assert len(specs)==352 and len({s["id"] for s in specs})==352
     if a.check_plan:
         print(json.dumps({"count":len(specs),"levels_g":LEVELS.tolist(),"per_shard":[sum(s["id"]%SHARDS==j for s in specs) for j in range(SHARDS)]}))
         return 0
-    if a.shard is None:ap.error("--shard required")
+    if a.shard is None and not a.preflight:ap.error("--shard or --preflight required")
+    if a.shard is not None and a.preflight:ap.error("choose one operation")
     solver=shutil.which("OpenSees")
-    if not solver or sha(Path(solver).read_bytes())!=SOLVER_SHA:raise ValueError("solver missing or binary hash mismatch")
+    actual_sha=sha(Path(solver).read_bytes()) if solver else None
+    prefix=os.environ.get("CONDA_PREFIX")
+    diagnostic=dict(executable=solver,realpath=str(Path(solver).resolve()) if solver else None,conda_prefix=prefix,actual_sha256=actual_sha,expected_sha256=SOLVER_SHA,python=sys.version)
+    print(json.dumps(diagnostic),flush=True)
+    if prefix!="/home/runner/miniconda3/envs/e99":raise ValueError("unexpected installation prefix")
+    if not solver or actual_sha!=SOLVER_SHA:raise ValueError("solver missing or binary hash mismatch")
+    pkg=Path(prefix)/"conda-meta"/"opensees-3.8.0-py311h7bdf838_6.json"
+    if not pkg.is_file():raise ValueError("unexpected solver package")
+    package=json.loads(pkg.read_text())
+    if package.get("version")!="3.8.0" or package.get("build")!="py311h7bdf838_6":raise ValueError("unexpected solver build")
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
     work=out.parent/"scratch";work.mkdir(exist_ok=False)
     cache=work/"models";download_models(cache);records=load_records()
-    result=dict(shard=a.shard,data_sha256=DATA_SHA,solver_sha256=SOLVER_SHA,package_versions={k:md.version(k) for k in ("numpy","scipy","h5py","hdf5plugin","fema-p695")},rows=[])
+    result=dict(shard=a.shard,data_sha256=DATA_SHA,solver_sha256=actual_sha,package_versions={k:md.version(k) for k in ("numpy","scipy","h5py","hdf5plugin","fema-p695")},rows=[])
+    if a.preflight:
+        result["solver_diagnostic"]=diagnostic
+        for i,j in enumerate((0,11,22,33,0)):
+            spec=dict(id=10000+i,record_index=j,Sa_g=.08,fidelity="LF")
+            result["rows"].append(solve_one(spec,records,cache,work,solver))
+            (out/"preflight.json").write_text(json.dumps(result,allow_nan=False))
+        ok=all(z["status"]=="OK" for z in result["rows"])
+        diff=None
+        if ok:
+            x,y=result["rows"][0],result["rows"][-1]
+            diff=float(np.max(abs(np.array(x["prefix_floor_maxima"])-np.array(y["prefix_floor_maxima"]))))
+            ok=x["input_sha256"]==y["input_sha256"] and diff<=1e-10
+        result.update(pass_preflight=bool(ok),repeat_max_abs_difference=diff)
+        (out/"preflight.json").write_text(json.dumps(result,allow_nan=False))
+        print(json.dumps(dict(pass_preflight=bool(ok),checks=len(result["rows"]),repeat_max_abs_difference=diff,solver_sha256=actual_sha)),flush=True)
+        return int(not ok)
     for spec in specs:
         if spec["id"]%SHARDS!=a.shard:continue
         row=solve_one(spec,records,cache,work,solver)

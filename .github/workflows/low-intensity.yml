@@ -7,7 +7,45 @@ on:
 permissions:
   contents: read
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: false
+          activate-environment: e99
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install solver and verified data
+        shell: bash -el {0}
+        run: |
+          conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+          python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d /tmp/public-data
+          echo 'd4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3  /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl' | sha256sum -c -
+          python -m pip install --no-deps /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl
+          python -m py_compile run.py
+          python run.py --check-plan
+      - name: Verify solver and repeat public benchmark responses
+        shell: bash -el {0}
+        run: python run.py --preflight --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solver-preflight
+          path: results/preflight.json
+          retention-days: 7
   solve:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -26,14 +64,14 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           auto-activate-base: false
-          activate-environment: benchmark
+          activate-environment: e99
           python-version: '3.11'
           channels: conda-forge
           channel-priority: strict
       - name: Install solver and verified data
         shell: bash -el {0}
         run: |
-          conda install -y -c conda-forge opensees=3.8.0
+          conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
           python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
           python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d /tmp/public-data
           echo 'd4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3  /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl' | sha256sum -c -
@@ -50,8 +88,8 @@ jobs:
           path: results/responses.json
           retention-days: 7
   audit:
-    if: always()
-    needs: solve
+    if: always() && needs.preflight.result == 'success'
+    needs: [preflight, solve]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
