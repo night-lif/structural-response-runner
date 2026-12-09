@@ -1,0 +1,7 @@
+__pycache__/
+results/
+scratch/
+*.zip
+.env
+*.pem
+*.key
