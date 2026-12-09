@@ -1,0 +1,99 @@
+name: Public structural response benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['run.py', '.github/workflows/low-intensity.yml']
+permissions:
+  contents: read
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: false
+          activate-environment: benchmark
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install solver and verified data
+        shell: bash -el {0}
+        run: |
+          conda install -y -c conda-forge opensees=3.8.0
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+          python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d /tmp/public-data
+          echo 'd4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3  /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl' | sha256sum -c -
+          python -m pip install --no-deps /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl
+          python -m py_compile run.py
+          python run.py --check-plan
+      - name: Low intensity structural response
+        shell: bash -el {0}
+        run: python run.py --shard ${{ matrix.shard }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responses-${{ matrix.shard }}
+          path: results/responses.json
+          retention-days: 7
+  audit:
+    if: always()
+    needs: solve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: responses-*
+          path: downloaded
+      - name: Audit response completeness
+        run: |
+          python - <<'PY'
+          import json,math
+          from pathlib import Path
+          rows={};shards=set();hashes=set();models=set();records={}
+          for p in sorted(Path("downloaded").rglob("responses.json")):
+              s=json.loads(p.read_text());shard=s["shard"]
+              if shard in shards:raise ValueError("duplicate shard")
+              shards.add(shard);hashes.add((s["data_sha256"],s["solver_sha256"]))
+              for r in s["rows"]:
+                  i=r["id"]
+                  if i in rows or i%8!=shard or i//8!=r["record_index"]:raise ValueError("incorrect task mapping")
+                  rows[i]=r
+                  if r["status"]!="OK":continue
+                  if r["fidelity"]!="LF" or abs(r["Sa_g"]-.01*8**((i%8)/8))>1e-12:raise ValueError("incorrect input")
+                  q=r["prefix_floor_maxima"]
+                  if len(q)!=25 or any(len(x)!=9 or any(not math.isfinite(v) or v<0 for v in x) for x in q):raise ValueError("invalid response")
+                  if any(q[t+1][j]<q[t][j] for t in range(24) for j in range(9)):raise ValueError("invalid cumulative response")
+                  if abs(r["check_sa_g"]-r["Sa_g"])>1e-10:raise ValueError("intensity mismatch")
+                  m=(r["record_id"],r["component"],r["normalized_sha256"])
+                  if records.setdefault(r["record_index"],m)!=m:raise ValueError("inconsistent record")
+                  models.add(r["adapted_model_sha256"])
+          missing=sorted(set(range(352))-set(rows))
+          failed=sorted(i for i,r in rows.items() if r["status"]!="OK")
+          passed=not missing and not failed and set(rows)==set(range(352)) and shards==set(range(8)) and len(hashes)==len(models)==1 and len(records)==44
+          out=Path("audit");out.mkdir()
+          summary=dict(expected=352,received=len(rows),missing=missing,failed=failed,shards=len(shards),record_count=len(records),pass_audit=passed)
+          (out/"summary.json").write_text(json.dumps(summary,indent=2))
+          print(json.dumps(summary))
+          if not passed:raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: response-audit
+          path: audit/summary.json
+          retention-days: 7
