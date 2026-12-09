@@ -1,0 +1,5 @@
+# Structural response runner
+
+A stand-alone numerical worker for the publicly available NHERI SimCenter EE-UQ nine-story reduced-order model (https://github.com/NHERI-SimCenter/EE-UQ/tree/master/Examples/eeuq-0011/src). The worker downloads the public model and its license by verified Git blob hashes, and checks the version-pinned FEMA P695 record package and OpenSees binary before execution. The deterministic sweep evaluates 44 horizontal record components at eight low spectral acceleration levels. Each solve reports nine cumulative floor drift maxima at 25 one-second reporting windows. The sweep is not a site-specific hazard or risk assessment.
+
+Run `python run.py --check-plan` for the design and `python run.py --shard 0 --out results` for one shard. GitHub Actions executes eight independent shards on program changes or manual dispatch. Only compact response summaries and numerical provenance are uploaded; no source accelerograms or raw time series are redistributed. Model data and ground motions are retrieved at runtime. Public logs and artifacts must not contain confidential information. The workflow does not use external repository credentials.
