@@ -78,12 +78,18 @@ def sha(data):return hashlib.sha256(data).hexdigest()
 def blobsha(data):return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
 def download_models(cache):
     cache.mkdir(parents=True,exist_ok=True)
+    commit="97c0507d7d60ae8ac879fc3f8d7c93ae85975556"
     for name,expected in BLOBS.items():
-        url=f"https://api.github.com/repos/{UPSTREAM}/git/blobs/{expected}"
-        req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","User-Agent":"public-structural-benchmark"})
-        with urllib.request.urlopen(req,timeout=60) as res:obj=json.load(res)
-        if obj["encoding"]!="base64":raise ValueError("unexpected public blob encoding")
-        data=base64.b64decode(obj["content"])
+        path=name if name=="LICENSE" else "Examples/eeuq-0011/src/model2/"+name
+        url=f"https://raw.githubusercontent.com/{UPSTREAM}/{commit}/{path}"
+        req=urllib.request.Request(url,headers={"User-Agent":"public-structural-benchmark"})
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req,timeout=60) as res:data=res.read()
+                break
+            except (OSError,TimeoutError):
+                if attempt==2:raise
+                time.sleep(2**attempt)
         if blobsha(data)!=expected:raise ValueError("public blob hash mismatch: "+name)
         (cache/name).write_bytes(data)
 def materialize(cache,folder):
