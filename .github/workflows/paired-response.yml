@@ -1,0 +1,117 @@
+name: Public matched structural responses
+# Byte-exact upstream model snapshot; retain the first-input preflight gate.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/paired-response.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: false
+          activate-environment: e99
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install solver and verified data
+        shell: bash -el {0}
+        run: |
+          conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+          python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d /tmp/public-data
+          echo 'd4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3  /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl' | sha256sum -c -
+          python -m pip install --no-deps /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl
+          python -m py_compile run.py hf_response.py paired_response.py
+          python paired_response.py --check-plan
+      - name: Solve first scheduled response
+        shell: bash -el {0}
+        run: python paired_response.py --shard -1 --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-preflight
+          path: results/responses.json
+          retention-days: 7
+  solve:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: false
+          activate-environment: e99
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install solver and verified data
+        shell: bash -el {0}
+        run: |
+          conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+          python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d /tmp/public-data
+          echo 'd4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3  /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl' | sha256sum -c -
+          python -m pip install --no-deps /tmp/public-data/fema_p695-0.3.0-py3-none-any.whl
+          python -m py_compile run.py hf_response.py paired_response.py
+          python paired_response.py --check-plan
+      - name: Nonlinear response batch
+        shell: bash -el {0}
+        run: python paired_response.py --shard ${{ matrix.shard }} --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-shard-${{ matrix.shard }}
+          path: results/responses.json
+          retention-days: 7
+  audit:
+    needs: [preflight, solve]
+    if: always() && needs.preflight.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paired-*
+          path: downloaded
+          merge-multiple: false
+      - name: Check complete scheduled responses
+        run: |
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3
+          python paired_response.py --audit downloaded --out audit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-audit
+          path: audit/
+          retention-days: 7

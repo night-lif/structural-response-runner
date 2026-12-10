@@ -1,0 +1,1 @@
+Unmodified public reduced-order model source files from NHERI-SimCenter/EE-UQ, commit 97c0507d7d60ae8ac879fc3f8d7c93ae85975556, Examples/eeuq-0011/src/model2. The upstream license is in ../LICENSE. The worker verifies original Git blob hashes and the adapted model hash.
