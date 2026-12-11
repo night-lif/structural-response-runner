@@ -1,2 +1,3 @@
 public_model/** -text
 response_inputs.csv -text
+trajectory_inputs.csv -text
