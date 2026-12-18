@@ -1,10 +1,10 @@
-name: Public matched structural response batch 24
+name: Public matched structural response pilot
 # Byte-exact upstream model snapshot; retain the first-input preflight gate.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/response-pairs24.yml']
+    branches: [e99-paired-pilot-v1]
+    paths: ['response_pairs24_inputs.csv']
 permissions:
   contents: read
 jobs:
