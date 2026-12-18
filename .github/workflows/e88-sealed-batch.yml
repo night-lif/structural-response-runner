@@ -1,0 +1,125 @@
+name: E88 sealed batch
+'on':
+  push:
+    branches: [e88-table8-runner]
+    paths: ['.github/e88-batch-dispatch.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e88-sealed-batch
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'night-lif/structural-response-runner' && github.ref == 'refs/heads/e88-table8-runner' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        run: |
+          set -eu
+          mode="$(head -n1 .github/e88-batch-dispatch.txt)"
+          case "$mode" in
+            smoke) shards='[0]' ;;
+            full) shards='[0,1,2,3]' ;;
+            *) echo 'Invalid batch mode.'; exit 1 ;;
+          esac
+          printf 'mode=%s\nshards=%s\n' "$mode" "$shards" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: e88-private-compute
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare runtime
+        shell: bash
+        run: |
+          set -eu
+          python3 -m venv "$RUNNER_TEMP/isolated-venv"
+          "$RUNNER_TEMP/isolated-venv/bin/pip" -q install --only-binary=:all: 'numpy==2.3.5'
+      - name: Verify sealed package
+        shell: bash
+        env:
+          E88_PRIVATE_BUNDLE: ${{ secrets.E88_PRIVATE_BUNDLE }}
+        run: |
+          set -eu
+          umask 077
+          python3 - <<'PY'
+          import base64, hashlib, io, json, os, sys, tarfile
+          from pathlib import Path
+          try:
+              data = base64.b64decode(os.environ.pop('E88_PRIVATE_BUNDLE').strip(), validate=True)
+              if hashlib.sha256(data).hexdigest() != '96d175767b64786042e1d446ae705982c5af1eb0b8415f171e41d0b832c922e6':
+                  raise ValueError()
+              root = Path(os.environ['RUNNER_TEMP']) / 'sealed' / 'payload' / 'input'
+              root.mkdir(parents=True, exist_ok=False)
+              allowed = {'archived_e88.py','archived_id0r1.py','archived_table8.py','batch.py','rhf_repeat.py','sha256.json'}
+              with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tf:
+                  members = tf.getmembers()
+                  if len(members) != len(allowed) or {m.name for m in members} != allowed:
+                      raise ValueError()
+                  for m in members:
+                      if not m.isfile() or not 0 < m.size <= 100000:
+                          raise ValueError()
+                      (root / m.name).write_bytes(tf.extractfile(m).read())
+              sums = json.loads((root/'sha256.json').read_text(encoding='utf-8'))
+              if set(sums) != allowed - {'sha256.json'} or any(hashlib.sha256((root/f).read_bytes()).hexdigest() != h for f,h in sums.items()):
+                  raise ValueError()
+          except Exception:
+              print('The batch environment secret is missing or does not match the pinned package.')
+              sys.exit(1)
+          print('Package integrity verified.')
+          PY
+      - name: Run and encrypt
+        shell: bash
+        env:
+          BATCH_MODE: ${{ needs.plan.outputs.mode }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -eu
+          umask 077
+          root="$RUNNER_TEMP/sealed"
+          mkdir -p "$root/results" "$RUNNER_TEMP/sealed-output" "$root/home"
+          code=0
+          (
+            cd "$root/payload/input"
+            env -i HOME="$root/home" PATH="/usr/bin:/bin" \
+              OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+              "$RUNNER_TEMP/isolated-venv/bin/python" -B batch.py \
+              --mode "$BATCH_MODE" --shard "$SHARD" --out "$root/results/batch.json"
+          ) >"$root/results/private.stdout" 2>"$root/results/private.stderr" || code=$?
+          printf '%s\n' "$code" > "$root/results/exit-code.txt"
+          tar -C "$root/results" -czf "$root/results.tar.gz" .
+          openssl cms -encrypt -binary -aes256 -in "$root/results.tar.gz" -outform DER \
+            -out "$RUNNER_TEMP/sealed-output/result-${SHARD}.p7m" .github/e88-batch-receiver.pem 2>"$root/encryption.stderr"
+          if [ "$code" -ne 0 ]; then
+            echo 'Batch did not complete; sealed diagnostics prepared.'
+            exit "$code"
+          fi
+          echo 'Sealed run output prepared.'
+      - name: Publish encrypted output only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sealed-result-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sealed-output/result-${{ matrix.shard }}.p7m
+          if-no-files-found: ignore
+          retention-days: 3
