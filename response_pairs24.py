@@ -6,9 +6,9 @@ import run as base
 import hf_response as hf
 ROOT=Path(__file__).resolve().parent
 INPUT=ROOT/"response_pairs24_inputs.csv"
-INPUT_SHA="9e7e901e6bc274f3fd88d48f229b1147f2271eb10d1fd4e1c14f4b688487c95f"
+INPUT_SHA="9cbcfc479a6d618a68047c41228a95424d8739ada72c5a226bd7433bca2b4cc3"
 LF_SHA="3c22393509d8f8a5a4aeabeb78d03f00df9290453fa70ca03c8d6cd38c62337f"
-N=16;SHARDS=8
+N=2;SHARDS=1
 require=hf.require
 def plan():
     require(hf.sha(INPUT)==INPUT_SHA,"input hash mismatch")
