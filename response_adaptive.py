@@ -20,7 +20,7 @@ def plan():
         hf.require(reader.fieldnames == ["id", "record_index", "Sa_g", "fidelity"], "schema")
         rows = [{"id": int(row["id"]), "record_index": int(row["record_index"]),
                  "Sa_g": float(row["Sa_g"]), "fidelity": row["fidelity"]} for row in reader]
-    hf.require(1 <= len(rows) <= 2, "expected one or two requests")
+    hf.require(1 <= len(rows) <= 6, "expected one to six anonymous requests")
     hf.require(len({row["id"] for row in rows}) == len(rows), "duplicate id")
     hf.require(len({(row["record_index"], row["Sa_g"]) for row in rows}) == len(rows), "duplicate coordinate")
     hf.require(all(row["fidelity"] == "HF" and 0 <= row["record_index"] < 44

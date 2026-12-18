@@ -1,8 +1,8 @@
-name: Public structural response batch
+name: Public structural response small batch
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [e99-adaptive-batch-v1]
     paths: ['response_adaptive_inputs.csv']
 permissions:
   contents: read
