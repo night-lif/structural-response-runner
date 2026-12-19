@@ -6,7 +6,7 @@ import run as base
 import hf_response as hf
 ROOT=Path(__file__).resolve().parent
 INPUT=ROOT/"structural_bulk_inputs.csv"
-INPUT_SHA="e8aa1cb941d3ad2bc98461ab97b4b21fbafc3aecf5327acf5529c829515af4a1"
+INPUT_SHA="8ead703a3a594bd9ce5b117e24c40ad1222c192807d0b212560979f948ce1de4"
 LF_SHA="3c22393509d8f8a5a4aeabeb78d03f00df9290453fa70ca03c8d6cd38c62337f"
 N=804;PAIRS=160;SHARDS=16;TOTAL=N+PAIRS
 require=hf.require
