@@ -1,11 +1,11 @@
 name: Isolated adaptive initialization
 on:
   push:
-    branches: [e99-adaptive-initial-fit-s05-v1]
+    branches: [e99-adaptive-initial-fit-s06-v1]
     paths: ['.github/workflows/fixed-fit-stage.yml']
 permissions: {}
 concurrency:
-  group: isolated-adaptive-initial-fit-s05
+  group: isolated-adaptive-initial-fit-s06
   cancel-in-progress: false
 jobs:
   compute:
@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      RUNTIME_COMMIT: 'e4e77870290d9ba8ad5349bd666f8a347f0d4746'
-      WORKER_BLOB: 'e979dbf0855c6c03072e7b2993eef00799f191c7'
+      RUNTIME_COMMIT: '8dfe13951863e753b3fe0d64ff758c1f55f8f280'
+      WORKER_BLOB: '6196b525a5b898baac94d0a71d122468bb743044'
     steps:
       - uses: actions/setup-python@v5
         with:
