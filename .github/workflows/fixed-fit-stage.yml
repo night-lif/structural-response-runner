@@ -1,20 +1,25 @@
-name: Isolated comparison continuation
+name: Isolated fixed comparison batch
 on:
   push:
-    branches: [e99-response-continuation-v1]
-    paths: ['.github/workflows/isolated-continuation.yml']
+    branches: [e99-fixed-fit-final-2-v1]
+    paths: ['.github/workflows/fixed-fit-stage.yml']
 permissions: {}
 concurrency:
-  group: isolated-comparison-continuation
+  group: isolated-fixed-final-2
   cancel-in-progress: false
 jobs:
   compute:
     if: github.repository == 'night-lif/structural-response-runner'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [2026121919, 2026121920]
     env:
-      RUNTIME_COMMIT: '98936a02d398207cd2054d85b94a1ea8206c785f'
-      WORKER_BLOB: 'f3f3a2c46da59301535736e675bc7750a3da5f44'
+      E99_FIT_SEED: ${{ matrix.target }}
+      RUNTIME_COMMIT: 'c90a8480a3ef84c1a07e4036f914365a4f0bd13c'
+      WORKER_BLOB: 'fbfb9d9f407acbcbf27dd83aac9522d60b183a26'
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -30,12 +35,16 @@ jobs:
           umask 077
           root="$RUNNER_TEMP/isolated"
           mkdir "$root"
-          if ! gh api -H 'Accept: application/vnd.github.raw+json' "repos/$PRIVATE_REPO/contents/.github/private-jobs/isolated-worker.py?ref=$RUNTIME_COMMIT" >"$root/worker.py" 2>"$root/stage.log"; then
+          set -o pipefail
+          if ! (gh api "repos/$PRIVATE_REPO/git/blobs/$WORKER_BLOB" --jq .content | base64 -d >"$root/worker.py") 2>"$root/stage.log"; then
             echo 'Pinned input loader download failed'
             exit 1
           fi
           test "$(git hash-object --no-filters "$root/worker.py")" = "$WORKER_BLOB"
-          READ_TOKEN="$GH_TOKEN" python -B "$root/worker.py" stage "$root/source" "$RUNTIME_COMMIT"
+          if ! READ_TOKEN="$GH_TOKEN" python -I -B "$root/worker.py" stage "$root/source" "$RUNTIME_COMMIT" >>"$root/stage.log" 2>&1; then
+            echo 'Private inputs could not be staged'
+            exit 1
+          fi
           echo 'Pinned inputs staged'
       - name: Verify write permission before computing
         shell: bash
@@ -61,7 +70,11 @@ jobs:
           set -eu
           umask 077
           cd "$RUNNER_TEMP/isolated/source"
-          if ! bash .github/private-jobs/e99-nargp15.sh >"$RUNNER_TEMP/isolated/compute.log" 2>&1; then
+          root="$RUNNER_TEMP/isolated"
+          if ! (
+            entry="$(python -I -B -c 'import sys,runpy; print(runpy.run_path(sys.argv[1])["ENTRY"])' "$root/worker.py")"
+            bash "$entry"
+          ) >"$root/compute.log" 2>&1; then
             echo 'Isolated compute did not complete'
             exit 1
           fi
@@ -75,5 +88,9 @@ jobs:
         run: |
           set -eu
           umask 077
-          python -B "$RUNNER_TEMP/isolated/worker.py" publish "$RUNNER_TEMP/e99/seed15_nargp"
+          root="$RUNNER_TEMP/isolated"
+          if ! python -I -B "$root/worker.py" publish "$RUNNER_TEMP/e99/nargp_full" >"$root/archive.log" 2>&1; then
+            echo 'Private fit archive could not be verified'
+            exit 1
+          fi
           echo 'Private receipt archive verified'
