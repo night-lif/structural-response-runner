@@ -1,11 +1,11 @@
 name: Isolated adaptive update
 on:
   push:
-    branches: [e99-adaptive-r04-fit-s04-v1]
+    branches: [e99-adaptive-r04-fit-s04-v2]
     paths: ['.github/workflows/fixed-fit-stage.yml']
 permissions: {}
 concurrency:
-  group: isolated-adaptive-r05-fit-s02
+  group: isolated-e99-adaptive-r04-fit-s04-v2
   cancel-in-progress: false
 jobs:
   compute:
