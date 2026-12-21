@@ -12,25 +12,24 @@ import structural_bulk as m
 def plan():
     raw=Path(__file__).with_name("structural_continuation_inputs.csv").read_bytes()
     sha=hashlib.sha256(raw).hexdigest()
-    m.require(sha=="89d992ce7071676b55678ecf4822dd5810a221c42213dd4772c7981bf274e5b5","input digest")
+    m.require(sha=="2691951ab8917798d24a0a4bc28a49fba123db5d921bc0d8312be4e77854e92b","input digest")
     rd=csv.DictReader(io.StringIO(raw.decode("ascii")))
     m.require(rd.fieldnames==["id","record_index","Sa_g","fidelity"],"input schema")
     rows=[(int(x["id"]),int(x["record_index"]),float(x["Sa_g"]),x["fidelity"]) for x in rd]
-    m.require(len(rows)==393 and len({(i,f) for i,_,_,f in rows})==393,"input count")
-    m.require(all(0<=r<44 and .01<s<.45 and f in ("HF","LF") for i,r,s,f in rows),"input domain")
-    m.require(sum(f=="HF" for i,r,s,f in rows)==40,"fidelity coverage")
+    m.require(len(rows)==3 and len({(i,f) for i,_,_,f in rows})==3,"input count")
+    m.require(all(0<=r<44 and .01<s<.45 and f=="HF" for i,r,s,f in rows),"input domain")
+    m.require(sum(f=="HF" for i,r,s,f in rows)==3,"fidelity coverage")
     return sha,rows
 
 def split(rows):
-    pilot=next(r for r in rows if r[-1]=="HF")
-    work=[r for r in rows if r!=pilot and r[-1]=="HF"]+[r for r in rows if r[-1]=="LF"]
-    return {-1:[pilot],**{k:work[k::16] for k in range(16)}}
+    m.require([r[0] for r in rows]==[380001,380002,380003],"fixed acquisition IDs")
+    return {-1:[rows[0]],0:[rows[1]],1:[rows[2]]}
 
 def main():
     p=argparse.ArgumentParser()
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument("--check-plan",action="store_true")
-    g.add_argument("--shard",type=int,choices=range(-1,16))
+    g.add_argument("--shard",type=int,choices=range(-1,2))
     p.add_argument("--out",type=Path,default=Path("results"))
     a=p.parse_args()
     sha,rows=plan()

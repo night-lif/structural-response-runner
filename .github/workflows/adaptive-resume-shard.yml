@@ -1,0 +1,108 @@
+name: Structural response resume shard
+on:
+  workflow_call:
+    inputs:
+      shard:
+        type: number
+        required: true
+    secrets:
+      archive_read:
+        required: true
+      archive_write:
+        required: true
+      archive_repo:
+        required: true
+      archive_branch:
+        required: true
+permissions:
+  contents: read
+jobs:
+  structural:
+    if: github.repository == 'night-lif/structural-response-runner' && github.event_name == 'push' && github.ref == 'refs/heads/e99-adaptive-resume-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env:
+      SHARD: ${{ inputs.shard }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167
+        with:
+          auto-activate-base: false
+          activate-environment: /home/runner/miniconda3/envs/e99
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Compute frozen structural responses
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          umask 077
+          work() {
+            case "$GITHUB_REF" in
+              refs/heads/e99-adaptive-resume-v1) pin=2691951ab8917798d24a0a4bc28a49fba123db5d921bc0d8312be4e77854e92b ;;
+              *) return 1 ;;
+            esac
+            [[ "$SHARD" =~ ^(-1|0|1)$ ]]
+            test "$(git hash-object --no-filters -- run.py)" = e92ec6c1a20ea6849da93cbff400e8b002ddc3ba
+            test "$(git hash-object --no-filters -- hf_response.py)" = 5e7f42e8dba03963fcf3dbe338c2de0c3e0033ab
+            test "$(git rev-parse HEAD:public_model)" = 59682bb5a27c1d83205afae3783f5d2fd47ceb82
+            printf '%s  structural_continuation_inputs.csv\n' "$pin" | sha256sum -c -
+            conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
+            python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+            mkdir "$RUNNER_TEMP/fixed-data"
+            python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d "$RUNNER_TEMP/fixed-data"
+            wheel="$RUNNER_TEMP/fixed-data/fema_p695-0.3.0-py3-none-any.whl"
+            printf '%s  %s\n' d4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3 "$wheel" | sha256sum -c -
+            python -m pip install --no-deps "$wheel"
+            printf '%s  %s\n' 511df96dc23ccbb5a91396400a2793055aa92765adb780edeb168257da360c42 "$(command -v OpenSees)" | sha256sum -c -
+            python structural_continuation.py --check-plan
+            rc=0
+            python structural_continuation.py --shard "$SHARD" --out "$RUNNER_TEMP/results" || rc=$?
+            test -s "$RUNNER_TEMP/results/responses.json"
+            printf '%s\n' "$rc" >"$RUNNER_TEMP/solver.rc"
+          }
+          set +e
+          ( set -e; work ) >"$RUNNER_TEMP/fixed-solver.log" 2>&1
+          status=$?
+          set -e
+          if (( status != 0 )); then echo 'Structural shard could not produce a receipt'; exit 1; fi
+      - name: Load the pinned private receipt writer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.archive_read }}
+          PRIVATE_REPO: ${{ secrets.archive_repo }}
+          PUBLISHER_BLOB: '5bd2218f5bcc927be2579ee8e43cf42bf3427e50'
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! (gh api "repos/$PRIVATE_REPO/git/blobs/$PUBLISHER_BLOB" --jq .content | base64 -d >"$RUNNER_TEMP/receipt-writer.py") 2>"$RUNNER_TEMP/writer-load.log"; then
+            echo 'Private receipt writer unavailable'
+            exit 1
+          fi
+          if ! test "$(git hash-object --no-filters "$RUNNER_TEMP/receipt-writer.py")" = "$PUBLISHER_BLOB"; then
+            echo 'Private receipt writer verification failed'
+            exit 1
+          fi
+      - name: Verify and archive the shard privately
+        shell: bash -el {0}
+        env:
+          WRITE_TOKEN: ${{ secrets.archive_write }}
+          PRIVATE_REPO: ${{ secrets.archive_repo }}
+          PRIVATE_BRANCH: ${{ secrets.archive_branch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! python -I -B "$RUNNER_TEMP/receipt-writer.py" >"$RUNNER_TEMP/receipt-write.log" 2>&1; then
+            echo 'Private shard archive could not be verified'
+            exit 1
+          fi
+          echo 'Private shard archive verified'
+      - name: Check the numerical result
+        shell: bash
+        run: |
+          if ! test "$(cat "$RUNNER_TEMP/solver.rc")" = 0; then echo 'Numerical shard did not qualify'; exit 1; fi
