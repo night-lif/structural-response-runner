@@ -33,3 +33,5 @@ jobs:
       archive_write: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
       archive_repo: ${{ secrets.E99_PRIVATE_REPOSITORY }}
       archive_branch: ${{ secrets.E99_PRIVATE_BRANCH }}
+
+# Keep the batch trigger aligned with the frozen plan reader.
