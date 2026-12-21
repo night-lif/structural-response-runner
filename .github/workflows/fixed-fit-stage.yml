@@ -1,11 +1,11 @@
 name: Isolated adaptive update
 on:
   push:
-    branches: [e99-adaptive-r02-fit-s03-v1]
+    branches: [e99-adaptive-r02-fit-s05-v1]
     paths: ['.github/workflows/fixed-fit-stage.yml']
 permissions: {}
 concurrency:
-  group: isolated-adaptive-r02-fit-s03
+  group: isolated-adaptive-r02-fit-s05
   cancel-in-progress: false
 jobs:
   compute:
@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      RUNTIME_COMMIT: '93c4c2890736da85e1e12a75e912f6534aad2210'
-      WORKER_BLOB: 'ae4bf0bb641c12a4f1ef0c8ee085f677b61d5251'
+      RUNTIME_COMMIT: '8dfe13951863e753b3fe0d64ff758c1f55f8f280'
+      WORKER_BLOB: 'd6ff4302622b4712a5fb81c84802a67d469b2831'
     steps:
       - uses: actions/setup-python@v5
         with:
