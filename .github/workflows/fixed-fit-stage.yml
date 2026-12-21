@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      RUNTIME_COMMIT: 'dcbbdd812216fcf7250a941ef6068a53e0aee748'
+      RUNTIME_COMMIT: '3123005767f4a4d336faed091bac7949d45c4b62'
       WORKER_BLOB: '459d553eed3456ae5ce2ff9b92e611f4a7ed984f'
     steps:
       - uses: actions/setup-python@v5
