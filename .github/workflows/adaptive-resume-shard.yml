@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   structural:
-    if: github.repository == 'night-lif/structural-response-runner' && github.event_name == 'push' && github.ref == 'refs/heads/e99-adaptive-resume-v1'
+    if: github.repository == 'night-lif/structural-response-runner' && github.event_name == 'push' && github.ref == 'refs/heads/e99-adaptive-resume-s02r02-v1'
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     env:
@@ -44,10 +44,10 @@ jobs:
           umask 077
           work() {
             case "$GITHUB_REF" in
-              refs/heads/e99-adaptive-resume-v1) pin=2691951ab8917798d24a0a4bc28a49fba123db5d921bc0d8312be4e77854e92b ;;
+              refs/heads/e99-adaptive-resume-s02r02-v1) pin=4dda5bd7df9bcb8df9525588add0316a8f6d7dffbc5b4543d3ffa3e55b2c63ec ;;
               *) return 1 ;;
             esac
-            [[ "$SHARD" =~ ^(-1|0|1)$ ]]
+            [[ "$SHARD" =~ ^(-1|0)$ ]]
             test "$(git hash-object --no-filters -- run.py)" = e92ec6c1a20ea6849da93cbff400e8b002ddc3ba
             test "$(git hash-object --no-filters -- hf_response.py)" = 5e7f42e8dba03963fcf3dbe338c2de0c3e0033ab
             test "$(git rev-parse HEAD:public_model)" = 59682bb5a27c1d83205afae3783f5d2fd47ceb82
@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.archive_read }}
           PRIVATE_REPO: ${{ secrets.archive_repo }}
-          PUBLISHER_BLOB: '5bd2218f5bcc927be2579ee8e43cf42bf3427e50'
+          PUBLISHER_BLOB: 'a6369c158e7ebaa17ae7eb3fecf61107324f784b'
         run: |
           set -euo pipefail
           umask 077
