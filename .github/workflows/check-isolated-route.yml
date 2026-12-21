@@ -36,10 +36,14 @@ jobs:
               with opener.open(request.Request(u,headers=headers),timeout=15) as r:
                   return json.load(r)
           try:
+              phase="repository"
               if read("").get("private") is not True:
                   raise SystemExit("Private destination could not be verified")
+              phase="branch"
               if read("/branches/"+parse.quote(ref,safe="")).get("name")!=ref:
                   raise SystemExit("Branch could not be verified")
+          except error.HTTPError as exc:
+              raise SystemExit(f"Isolated access rejected ({phase}, HTTP {exc.code})") from None
           except (error.URLError,ValueError,TimeoutError):
               raise SystemExit("Isolated read access unavailable") from None
           print("Isolated read access verified")
