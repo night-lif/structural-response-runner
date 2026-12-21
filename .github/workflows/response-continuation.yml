@@ -2,7 +2,7 @@ name: Public structural response continuation
 on:
   push:
     branches: [e99-response-continuation-v1]
-    paths: ['structural_continuation_inputs.csv']
+    paths: ['structural_continuation_inputs.csv', '.github/workflows/response-continuation.yml']
 permissions:
   contents: read
 concurrency:
@@ -23,7 +23,7 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           auto-activate-base: false
-          activate-environment: e99
+          activate-environment: /home/runner/miniconda3/envs/e99
           python-version: '3.11'
           channels: conda-forge
           channel-priority: strict
@@ -65,7 +65,7 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           auto-activate-base: false
-          activate-environment: e99
+          activate-environment: /home/runner/miniconda3/envs/e99
           python-version: '3.11'
           channels: conda-forge
           channel-priority: strict
