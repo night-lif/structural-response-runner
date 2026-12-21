@@ -1,6 +1,7 @@
 name: Structural response resume
 on:
   # Retry the registered batch after aligning its input ID check.
+  # Use the receipt check for this registered round.
   push:
     branches: [e99-adaptive-resume-s02r04-v1]
     paths: ['.github/workflows/adaptive-resume-batch.yml', 'structural_continuation_inputs.csv']

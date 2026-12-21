@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.archive_read }}
           PRIVATE_REPO: ${{ secrets.archive_repo }}
-          PUBLISHER_BLOB: '45106a28d297cd869bd2706f7d7a40ae43454522'
+          PUBLISHER_BLOB: '9ee0d1e21da6514f06641869d9e1bf4617301889'
         run: |
           set -euo pipefail
           umask 077
