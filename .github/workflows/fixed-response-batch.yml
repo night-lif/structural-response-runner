@@ -1,0 +1,35 @@
+name: Structural response batch
+on:
+  push:
+    branches: [e99-fixed-seed19-v1, e99-fixed-seed20-v1]
+    paths: ['.github/workflows/fixed-response-batch.yml', 'structural_bulk_inputs.csv']
+permissions:
+  contents: read
+concurrency:
+  group: fixed-response-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  preflight:
+    uses: ./.github/workflows/fixed-response-shard.yml
+    with:
+      shard: -1
+    secrets:
+      archive_read: ${{ secrets.E99_PRIVATE_TOKEN }}
+      archive_write: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
+      archive_repo: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+      archive_branch: ${{ secrets.E99_PRIVATE_BRANCH }}
+  solve:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    uses: ./.github/workflows/fixed-response-shard.yml
+    with:
+      shard: ${{ matrix.shard }}
+    secrets:
+      archive_read: ${{ secrets.E99_PRIVATE_TOKEN }}
+      archive_write: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
+      archive_repo: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+      archive_branch: ${{ secrets.E99_PRIVATE_BRANCH }}
