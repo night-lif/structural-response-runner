@@ -12,7 +12,7 @@ import structural_bulk as m
 def plan():
     raw=Path(__file__).with_name("structural_continuation_inputs.csv").read_bytes()
     sha=hashlib.sha256(raw).hexdigest()
-    m.require(sha=="48246487df8abcc1f29108fcd7d848d166a3567c47b5e38818a68267ba3a6e9f","input digest")
+    m.require(sha=="387870aac3badea9d9d4c769c30e928dfa2c14bf28569946b1d7bfcf53e87ef1","input digest")
     rd=csv.DictReader(io.StringIO(raw.decode("ascii")))
     m.require(rd.fieldnames==["id","record_index","Sa_g","fidelity"],"input schema")
     rows=[(int(x["id"]),int(x["record_index"]),float(x["Sa_g"]),x["fidelity"]) for x in rd]
