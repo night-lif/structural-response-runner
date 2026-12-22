@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   structural:
-    if: github.repository == 'night-lif/structural-response-runner' && github.event_name == 'push' && github.ref == 'refs/heads/e99-adaptive-resume-s02r09-v1'
+    if: github.repository == 'night-lif/structural-response-runner' && github.event_name == 'push' && github.ref == 'refs/heads/e99-adaptive-resume-s12r02-v1'
     runs-on: ubuntu-24.04
     timeout-minutes: 170
     env:
@@ -44,7 +44,7 @@ jobs:
           umask 077
           work() {
             case "$GITHUB_REF" in
-              refs/heads/e99-adaptive-resume-s02r09-v1) pin=48246487df8abcc1f29108fcd7d848d166a3567c47b5e38818a68267ba3a6e9f ;;
+              refs/heads/e99-adaptive-resume-s12r02-v1) pin=674f9d6413535660591641fc06af23c5e8102e1b3cabbd948abe2db2d119146a ;;
               *) return 1 ;;
             esac
             [[ "$SHARD" =~ ^(-1|0)$ ]]
@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.archive_read }}
           PRIVATE_REPO: ${{ secrets.archive_repo }}
-          PUBLISHER_BLOB: 'ac73c87062d133b7ea2af623853f623d667ed9be'
+          PUBLISHER_BLOB: 'd7fbf02912866ee88bb203a1408d9a2658328cb8'
         run: |
           set -euo pipefail
           umask 077
