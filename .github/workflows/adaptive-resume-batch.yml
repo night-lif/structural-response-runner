@@ -1,7 +1,7 @@
 name: Structural response resume
 on:
   push:
-    branches: [e99-adaptive-resume-s05r10-v2]
+    branches: [e99-adaptive-resume-s05r20-v1]
     paths: ['.github/workflows/adaptive-resume-batch.yml', 'structural_continuation_inputs.csv']
 permissions:
   contents: read
