@@ -1,7 +1,7 @@
 name: Structural response resume
 on:
   push:
-    branches: [e99-adaptive-resume-s05r10-v2]
+    branches: [e99-adaptive-resume-s03r23-v1]
     paths: ['.github/workflows/adaptive-resume-batch.yml', 'structural_continuation_inputs.csv']
 permissions:
   contents: read
@@ -22,9 +22,9 @@ jobs:
     needs: preflight
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix:
-        shard: [0]
+        shard: [0,1,2,3,4]
     uses: ./.github/workflows/adaptive-resume-shard.yml
     with:
       shard: ${{ matrix.shard }}
