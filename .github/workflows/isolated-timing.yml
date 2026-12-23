@@ -1,0 +1,62 @@
+name: Isolated numerical timing
+on:
+  push:
+    branches: [numeric-timing-20261223-v1]
+    paths: ['.github/workflows/isolated-timing.yml']
+permissions: {}
+concurrency:
+  group: isolated-timing-replay
+  cancel-in-progress: false
+jobs:
+  compute:
+    if: github.repository == 'night-lif/structural-response-runner'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      WORKER_BLOB: '981997d52e515bb54889061ae95e161441544f81'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      NUMEXPR_NUM_THREADS: '1'
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage private pinned inputs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.E99_PRIVATE_TOKEN }}
+          PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/timing"
+          mkdir "$root"
+          if ! (gh api "repos/$PRIVATE_REPO/git/blobs/$WORKER_BLOB" --jq .content | base64 -d >"$root/worker.py") 2>"$root/stage.log"; then
+            echo 'Pinned loader unavailable'; exit 1
+          fi
+          test "$(git hash-object --no-filters "$root/worker.py")" = "$WORKER_BLOB"
+          if ! READ_TOKEN="$GH_TOKEN" python -I -B "$root/worker.py" stage "$root/source" >>"$root/stage.log" 2>&1; then
+            echo 'Private staging did not qualify'; exit 1
+          fi
+          echo 'Pinned inputs staged'
+      - name: Install fixed numerical environment
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          python -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 >"$RUNNER_TEMP/timing/install.log" 2>&1
+          echo 'Numerical environment installed'
+      - name: Sequential timing and private receipts
+        shell: bash
+        env:
+          WRITE_TOKEN: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
+          PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+        run: |
+          set -eu
+          umask 077
+          root="$RUNNER_TEMP/timing"
+          if ! python -I -B "$root/worker.py" execute "$root/source" >"$root/compute.log" 2>&1; then
+            echo 'Numerical replay did not qualify'; exit 1
+          fi
+          echo 'Private timing receipts verified'
