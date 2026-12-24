@@ -1,7 +1,7 @@
 name: Isolated numerical timing
 on:
   push:
-    branches: [numeric-timing-20261223-v2]
+    branches: [isolated-numerical-timing-20261224-v1]
     paths: ['.github/workflows/isolated-timing.yml']
 permissions: {}
 concurrency:
@@ -11,9 +11,15 @@ jobs:
   compute:
     if: github.repository == 'night-lif/structural-response-runner'
     runs-on: ubuntu-24.04
-    timeout-minutes: 330
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        slot: [CaseI, CaseII]
     env:
-      WORKER_BLOB: 'ff328e73eb04152cf63dd97b866d9e0ce95e5567'
+      CASE_SLOT: ${{ matrix.slot }}
+      WORKER_BLOB: '788cdfe235c80304357b697b59a5a336d71c45a7'
       OMP_NUM_THREADS: '1'
       MKL_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
