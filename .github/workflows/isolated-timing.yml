@@ -1,7 +1,7 @@
 name: Isolated numerical timing
 on:
   push:
-    branches: [isolated-numerical-timing-20261224-v2]
+    branches: [isolated-numerical-timing-20261224-v3]
     paths: ['.github/workflows/isolated-timing.yml']
 permissions: {}
 concurrency:
@@ -19,7 +19,7 @@ jobs:
         slot: [CaseI, CaseII]
     env:
       CASE_SLOT: ${{ matrix.slot }}
-      WORKER_BLOB: 'e018c7b1d7948798a16880c2162f7398926617f2'
+      WORKER_BLOB: 'd9715aeddad6e829d5fd6347832e1149dd89a8dd'
       OMP_NUM_THREADS: '1'
       MKL_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -53,9 +53,8 @@ jobs:
           set -eu
           umask 077
           python -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 >"$RUNNER_TEMP/timing/install.log" 2>&1
-          if ! python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.13.0 >>"$RUNNER_TEMP/timing/install.log" 2>&1; then
-            python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 >>"$RUNNER_TEMP/timing/install.log" 2>&1
-          fi
+          python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.13.0 >>"$RUNNER_TEMP/timing/install.log" 2>&1
+          python -m pip install --only-binary=:all: openpyxl==3.1.5 >>"$RUNNER_TEMP/timing/install.log" 2>&1
           echo 'Numerical environment installed'
       - name: Sequential timing and private receipts
         shell: bash
