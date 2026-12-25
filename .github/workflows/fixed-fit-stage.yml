@@ -1,11 +1,11 @@
 name: Isolated adaptive update
 on:
   push:
-    branches: [e99-adaptive-r12-fit-s04-v2]
+    branches: [e99-terminal-s05-ahk-v3]
     paths: ['.github/workflows/fixed-fit-stage.yml']
 permissions: {}
 concurrency:
-  group: isolated-e99-adaptive-r12-fit-s04-v2
+  group: isolated-e99-terminal-s05-ahk-v3
   cancel-in-progress: false
 jobs:
   compute:
@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      RUNTIME_COMMIT: '2fd7f625b4bde46d96feec74e00744f4654a15a2'
-      WORKER_BLOB: '6e8a9ead7eb69f74add227d6809c436151d85db4'
+      RUNTIME_COMMIT: '81145f86a1fbf3f2f05148f108141367ac10452c'
+      WORKER_BLOB: '8c7bc067498b8f4f0c1081fbf689550830750504'
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -89,3 +89,17 @@ jobs:
             exit 1
           fi
           echo 'Private receipt archive verified'
+
+      - name: Save private diagnostic on compute failure
+        if: failure()
+        shell: bash
+        env:
+          WRITE_TOKEN: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
+          PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+          PRIVATE_BRANCH: ${{ secrets.E99_PRIVATE_BRANCH }}
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/isolated"
+          if test -s "$root/compute.log"; then
+            python -I -B "$root/worker.py" failure "$root/compute.log" >"$root/diagnostic.log" 2>&1
+          fi
