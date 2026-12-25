@@ -1,7 +1,7 @@
 name: Structural response resume
 on:
   push:
-    branches: [e99-adaptive-resume-s05r10-v2]
+    branches: [e99-adaptive-resume-s05r44-v1]
     paths: ['.github/workflows/adaptive-resume-batch.yml', 'structural_continuation_inputs.csv']
 permissions:
   contents: read
@@ -13,21 +13,6 @@ jobs:
     uses: ./.github/workflows/adaptive-resume-shard.yml
     with:
       shard: -1
-    secrets:
-      archive_read: ${{ secrets.E99_PRIVATE_TOKEN }}
-      archive_write: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
-      archive_repo: ${{ secrets.E99_PRIVATE_REPOSITORY }}
-      archive_branch: ${{ secrets.E99_PRIVATE_BRANCH }}
-  solve:
-    needs: preflight
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        shard: [0]
-    uses: ./.github/workflows/adaptive-resume-shard.yml
-    with:
-      shard: ${{ matrix.shard }}
     secrets:
       archive_read: ${{ secrets.E99_PRIVATE_TOKEN }}
       archive_write: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
