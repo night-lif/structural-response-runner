@@ -12,24 +12,24 @@ import structural_bulk as m
 def plan():
     raw=Path(__file__).with_name("structural_continuation_inputs.csv").read_bytes()
     sha=hashlib.sha256(raw).hexdigest()
-    m.require(sha=="0d92f37bc1d5b80567a5bcd512da74e4c22bb69aa1869f2f970833c9bcf4c2e9","input digest")
+    m.require(sha=="ec0e52c7e87d0effed53517746b0a7711de9b2002046aaadab6d6336e9fce0d2","input digest")
     rd=csv.DictReader(io.StringIO(raw.decode("ascii")))
     m.require(rd.fieldnames==["id","record_index","Sa_g","fidelity"],"input schema")
     rows=[(int(x["id"]),int(x["record_index"]),float(x["Sa_g"]),x["fidelity"]) for x in rd]
-    m.require(len(rows)==2 and len({(i,f) for i,_,_,f in rows})==2,"input count")
+    m.require(len(rows)==1 and len({(i,f) for i,_,_,f in rows})==1,"input count")
     m.require(all(0<=r<44 and .01<s<.45 and f=="HF" for i,r,s,f in rows),"input domain")
-    m.require(sum(f=="HF" for i,r,s,f in rows)==2,"fidelity coverage")
+    m.require(sum(f=="HF" for i,r,s,f in rows)==1,"fidelity coverage")
     return sha,rows
 
 def split(rows):
-    m.require([r[0] for r in rows]==[100001,100002],"fixed acquisition IDs")
-    return {-1:[rows[0]],0:[rows[1]]}
+    m.require([r[0] for r in rows]==[490001],"fixed acquisition IDs")
+    return {i-1:[row] for i,row in enumerate(rows)}
 
 def main():
     p=argparse.ArgumentParser()
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument("--check-plan",action="store_true")
-    g.add_argument("--shard",type=int,choices=(-1,0))
+    g.add_argument("--shard",type=int,choices=(-1,))
     p.add_argument("--out",type=Path,default=Path("results"))
     a=p.parse_args()
     sha,rows=plan()
