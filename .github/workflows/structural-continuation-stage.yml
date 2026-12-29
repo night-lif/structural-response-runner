@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        slot: [6]
+        slot: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     concurrency:
       group: numerical-continuation-slot-${{ matrix.slot }}
       cancel-in-progress: false
@@ -57,7 +57,7 @@ jobs:
           WRITE_TOKEN: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
           PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
           PRIVATE_BRANCH: ${{ secrets.E99_PRIVATE_BRANCH }}
-          ENTRY_BLOB: '2587f99dd38274a03dcaafadaec279d1b9ef654e'
+          ENTRY_BLOB: '7ffa34bd1d954a33c62dced8b9fcf3ae3b288621'
         run: |
           set -euo pipefail
           umask 077
@@ -79,3 +79,5 @@ jobs:
 # continuation batch 003
 
 # continuation batch 004
+
+# continuation batch 005
