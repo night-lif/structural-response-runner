@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        slot: [1, 2, 3, 5, 7, 9, 10, 11, 13, 14, 15, 18, 20]
+        slot: [4, 6, 8, 12, 16, 17, 19]
     concurrency:
       group: numerical-continuation-slot-${{ matrix.slot }}
       cancel-in-progress: false
@@ -85,3 +85,5 @@ jobs:
 # continuation batch 006
 
 # continuation batch 007
+
+# continuation batch 008
