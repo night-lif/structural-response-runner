@@ -1,0 +1,75 @@
+name: Structural continuation stage
+on:
+  push:
+    branches: ['e99-numerical-stage-*']
+    paths: ['.github/workflows/structural-continuation-stage.yml']
+permissions:
+  contents: read
+jobs:
+  numerical:
+    if: github.repository == 'night-lif/structural-response-runner'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        slot: [1, 2]
+    concurrency:
+      group: numerical-continuation-slot-${{ matrix.slot }}
+      cancel-in-progress: false
+    env:
+      SLOT: ${{ matrix.slot }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167
+        with:
+          auto-activate-base: false
+          activate-environment: /home/runner/miniconda3/envs/e99
+          python-version: '3.11'
+          channels: conda-forge
+          channel-priority: strict
+      - name: Prepare frozen numerical environment
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git hash-object --no-filters -- run.py)" = e92ec6c1a20ea6849da93cbff400e8b002ddc3ba
+          test "$(git hash-object --no-filters -- hf_response.py)" = 5e7f42e8dba03963fcf3dbe338c2de0c3e0033ab
+          test "$(git rev-parse HEAD:public_model)" = 59682bb5a27c1d83205afae3783f5d2fd47ceb82
+          conda install -y -c conda-forge opensees=3.8.0=py311h7bdf838_6
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 h5py==3.16.0 hdf5plugin==7.1.0
+          mkdir "$RUNNER_TEMP/fixed-data"
+          python -m pip download --no-deps --only-binary=:all: fema-p695==0.3.0 -d "$RUNNER_TEMP/fixed-data"
+          wheel="$RUNNER_TEMP/fixed-data/fema_p695-0.3.0-py3-none-any.whl"
+          printf '%s  %s\n' d4524c02b04e44ccb7c5f3fa6c5c65353e89268d7228ba26c57ed543e787f3c3 "$wheel" | sha256sum -c -
+          python -m pip install --no-deps "$wheel"
+          printf '%s  %s\n' 511df96dc23ccbb5a91396400a2793055aa92765adb780edeb168257da360c42 "$(command -v OpenSees)" | sha256sum -c -
+      - name: Compute and archive privately
+        shell: bash -el {0}
+        env:
+          READ_TOKEN: ${{ secrets.E99_PRIVATE_TOKEN }}
+          WRITE_TOKEN: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
+          PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
+          PRIVATE_BRANCH: ${{ secrets.E99_PRIVATE_BRANCH }}
+          ENTRY_BLOB: 'b357a34801ccc582f9e69f64f1400ac070606301'
+        run: |
+          set -euo pipefail
+          umask 077
+          export GH_TOKEN="$READ_TOKEN"
+          if ! (gh api "repos/$PRIVATE_REPO/git/blobs/$ENTRY_BLOB" --jq .content | base64 -d >"$RUNNER_TEMP/entry.sh") 2>"$RUNNER_TEMP/download.log"; then
+            echo 'Pinned numerical entry unavailable'
+            exit 1
+          fi
+          unset GH_TOKEN
+          test "$(git hash-object --no-filters "$RUNNER_TEMP/entry.sh")" = "$ENTRY_BLOB"
+          if ! bash "$RUNNER_TEMP/entry.sh" >"$RUNNER_TEMP/private-compute.log" 2>&1; then
+            echo 'Numerical continuation did not qualify'
+            exit 1
+          fi
+          echo 'Private numerical stage archived'
