@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        slot: [1, 2]
+        slot: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     concurrency:
       group: numerical-continuation-slot-${{ matrix.slot }}
       cancel-in-progress: false
@@ -57,7 +57,7 @@ jobs:
           WRITE_TOKEN: ${{ secrets.E99_PRIVATE_WRITE_TOKEN }}
           PRIVATE_REPO: ${{ secrets.E99_PRIVATE_REPOSITORY }}
           PRIVATE_BRANCH: ${{ secrets.E99_PRIVATE_BRANCH }}
-          ENTRY_BLOB: 'b357a34801ccc582f9e69f64f1400ac070606301'
+          ENTRY_BLOB: 'a24e56eb7cab0ba064a5a01b6cda42db6e07c720'
         run: |
           set -euo pipefail
           umask 077
@@ -73,3 +73,5 @@ jobs:
             exit 1
           fi
           echo 'Private numerical stage archived'
+
+# continuation batch 002
