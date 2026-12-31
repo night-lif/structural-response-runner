@@ -1,11 +1,11 @@
-name: Isolated numerical timing
+name: Isolated numerical retest
 on:
   push:
-    branches: [isolated-numerical-timing-20261224-v3]
+    branches: [isolated-numerical-timing-20261231-ahk]
     paths: ['.github/workflows/isolated-timing.yml']
 permissions: {}
 concurrency:
-  group: isolated-timing-replay
+  group: isolated-timing-replay-20261231
   cancel-in-progress: false
 jobs:
   compute:
@@ -19,7 +19,7 @@ jobs:
         slot: [CaseI, CaseII]
     env:
       CASE_SLOT: ${{ matrix.slot }}
-      WORKER_BLOB: 'd9715aeddad6e829d5fd6347832e1149dd89a8dd'
+      WORKER_BLOB: '9f56d35c447bd8335ac9de3a9f435763f6d89699'
       OMP_NUM_THREADS: '1'
       MKL_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
